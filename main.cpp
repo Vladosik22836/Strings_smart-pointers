@@ -1,88 +1,139 @@
 #include <iostream>
 using namespace std;
 
-namespace Math {
-    namespace Algebra {
+template <typename T>
+class UniquePtr {
+private:
+    T* ptr;
 
-        class Fraction {
-        private:
-            int numerator;
-            int denominator;
+public:
+    // Конструктор
+    explicit UniquePtr(T* p = nullptr) : ptr(p) {}
 
-        public:
-            Fraction(int n = 0, int d = 1) {
-                numerator = n;
-                denominator = (d != 0) ? d : 1;
-            }
+    // Забороняємо копіювання
+    UniquePtr(const UniquePtr&) = delete;
+    UniquePtr& operator=(const UniquePtr&) = delete;
 
-            void print() const {
-                cout << numerator << "/" << denominator << endl;
-            }
-
-            Fraction add(const Fraction& other) {
-                return Fraction(
-                    numerator * other.denominator + other.numerator * denominator,
-                    denominator * other.denominator
-                );
-            }
-        };
-
+    // Дозволяємо переміщення
+    UniquePtr(UniquePtr&& other) {
+        ptr = other.ptr;
+        other.ptr = nullptr;
     }
-}
 
-namespace Math {
-    namespace Geometry {
-
-        class Point2D {
-        protected:
-            double x, y;
-
-        public:
-            Point2D(double x = 0, double y = 0) : x(x), y(y) {}
-
-            void print() const {
-                cout << "Point2D(" << x << ", " << y << ")" << endl;
-            }
-        };
-
-        class Point3D : public Point2D {
-        private:
-            double z;
-
-        public:
-            Point3D(double x = 0, double y = 0, double z = 0)
-                : Point2D(x, y), z(z) {
-            }
-
-            void print() const {
-                cout << "Point3D(" << x << ", " << y << ", " << z << ")" << endl;
-            }
-        };
-
+    UniquePtr& operator=(UniquePtr&& other) {
+        if (this != &other) {
+            delete ptr;
+            ptr = other.ptr;
+            other.ptr = nullptr;
+        }
+        return *this;
     }
-}
+
+    // Деструктор
+    ~UniquePtr() {
+        delete ptr;
+    }
+
+    T* get() const { return ptr; }
+
+    T& operator*() { return *ptr; }
+    T* operator->() { return ptr; }
+};
+
+template <typename T>
+class SharedPtr {
+private:
+    T* ptr;
+    int* count;
+
+public:
+    // Конструктор
+    explicit SharedPtr(T* p = nullptr) : ptr(p) {
+        if (p) count = new int(1);
+        else count = nullptr;
+    }
+
+    // Копіювання
+    SharedPtr(const SharedPtr& other) {
+        ptr = other.ptr;
+        count = other.count;
+        if (count) (*count)++;
+    }
+
+    // Оператор присвоєння
+    SharedPtr& operator=(const SharedPtr& other) {
+        if (this != &other) {
+            release();
+
+            ptr = other.ptr;
+            count = other.count;
+            if (count) (*count)++;
+        }
+        return *this;
+    }
+
+    // Деструктор
+    ~SharedPtr() {
+        release();
+    }
+
+    void release() {
+        if (count) {
+            (*count)--;
+            if (*count == 0) {
+                delete ptr;
+                delete count;
+            }
+        }
+    }
+
+    int use_count() const {
+        return count ? *count : 0;
+    }
+
+    T& operator*() { return *ptr; }
+    T* operator->() { return ptr; }
+};
+
+class Test {
+public:
+    int value;
+
+    Test(int v) : value(v) {
+        cout << "Created: " << value << endl;
+    }
+
+    ~Test() {
+        cout << "Deleted: " << value << endl;
+    }
+};
 
 int main() {
 
-    Math::Algebra::Fraction f1(1, 2);
-    Math::Algebra::Fraction f2(3, 4);
+    cout << "=== UniquePtr Test ===" << endl;
 
-    auto result = f1.add(f2);
+    UniquePtr<Test> up1(new Test(10));
+    cout << up1->value << endl;
 
-    cout << "Fractions:" << endl;
-    f1.print();
-    f2.print();
-    cout << "Sum: ";
-    result.print();
+    UniquePtr<Test> up3 = move(up1); 
 
-    cout << endl;
+    cout << "\n=== SharedPtr Test ===" << endl;
 
-    Math::Geometry::Point2D p2(5, 10);
-    Math::Geometry::Point3D p3(1, 2, 3);
+    SharedPtr<Test> sp1(new Test(20));
 
-    cout << "Points:" << endl;
-    p2.print();
-    p3.print();
+    {
+        SharedPtr<Test> sp2 = sp1;
+        cout << "Count: " << sp1.use_count() << endl;
+
+        {
+            SharedPtr<Test> sp3 = sp2;
+            cout << "Count: " << sp1.use_count() << endl;
+        }
+
+        cout << "Count after sp3 destroyed: " << sp1.use_count() << endl;
+    }
+
+    cout << "Count after sp2 destroyed: " << sp1.use_count() << endl;
 
     return 0;
 }
