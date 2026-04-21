@@ -5,3 +5,9 @@
 build/
 Debug/
 Release/
+
+*.pro.user
+*.pro.user.*
+*.obj
+*.o
+*.exe
